@@ -238,6 +238,10 @@
     }
 
     .task-item {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
       border: 1px solid var(--line);
       border-radius: 11px;
       padding: 13px 15px;
@@ -245,6 +249,7 @@
     }
 
     .task-text {
+      flex: 1;
       overflow-wrap: anywhere;
       color: #34384e;
       font-size: 14px;
@@ -252,11 +257,25 @@
       white-space: pre-wrap;
     }
 
-    .task-time {
-      display: block;
-      margin-top: 8px;
-      color: var(--muted);
-      font-size: 11px;
+    .delete-button {
+      flex: 0 0 auto;
+      border: 0;
+      border-radius: 7px;
+      padding: 6px 9px;
+      color: #a33c4b;
+      background: #fff1f2;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .delete-button:hover {
+      background: #ffe2e5;
+    }
+
+    .delete-button:focus-visible {
+      outline: 3px solid rgb(180 35 56 / 20%);
+      outline-offset: 2px;
     }
 
     .empty-state {
@@ -336,7 +355,7 @@
         <textarea id="task-input" placeholder="What do you need to get done?" required></textarea>
         <div class="editor-footer">
           <p class="feedback" id="feedback" role="status" aria-live="polite"></p>
-          <button class="save-button" id="save-button" type="submit">Save task</button>
+          <button class="save-button" id="save-button" type="submit" disabled>Save task</button>
         </div>
       </form>
     </section>
@@ -354,7 +373,6 @@
   </main>
 
   <script>
-    const STORAGE_KEY = "html-tasks.saved-tasks.v1";
     const form = document.querySelector("#task-form");
     const input = document.querySelector("#task-input");
     const saveButton = document.querySelector("#save-button");
@@ -362,40 +380,12 @@
     const taskList = document.querySelector("#task-list");
     const taskCount = document.querySelector("#task-count");
 
-    function loadTasks() {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved === null) {
-        return [];
-      }
-
-      const tasks = JSON.parse(saved);
-      if (!Array.isArray(tasks) || tasks.some((task) =>
-        !task || typeof task.text !== "string" || typeof task.createdAt !== "string"
-      )) {
-        throw new Error("Saved task data has an unexpected format.");
-      }
-      return tasks;
-    }
-
-    function showStorageError(error) {
-      console.error("Could not access saved tasks.", error);
-      saveButton.disabled = true;
-      feedback.textContent = "Could not load saved tasks from this browser.";
-      feedback.classList.add("error");
+    function renderNotes() {
       taskList.replaceChildren();
-      const errorItem = document.createElement("li");
-      errorItem.className = "empty-state";
-      errorItem.textContent = "Saved tasks are unavailable. Check this browser's storage settings.";
-      taskList.append(errorItem);
-      taskCount.textContent = "—";
-    }
+      taskCount.textContent = String(notes.length);
+      taskCount.setAttribute("aria-label", `${notes.length} saved task${notes.length === 1 ? "" : "s"}`);
 
-    function renderTasks(tasks) {
-      taskList.replaceChildren();
-      taskCount.textContent = String(tasks.length);
-      taskCount.setAttribute("aria-label", `${tasks.length} saved task${tasks.length === 1 ? "" : "s"}`);
-
-      if (tasks.length === 0) {
+      if (notes.length === 0) {
         const empty = document.createElement("li");
         empty.className = "empty-state";
         const heading = document.createElement("strong");
@@ -407,64 +397,98 @@
         return;
       }
 
-      for (const task of tasks) {
+      notes.forEach((note, index) => {
         const item = document.createElement("li");
         item.className = "task-item";
 
         const text = document.createElement("p");
         text.className = "task-text";
-        text.textContent = task.text;
+        text.textContent = note;
 
-        const time = document.createElement("time");
-        time.className = "task-time";
-        time.dateTime = task.createdAt;
-        const createdAt = new Date(task.createdAt);
-        time.textContent = Number.isNaN(createdAt.getTime())
-          ? "Saved task"
-          : `Saved ${createdAt.toLocaleString()}`;
+        const deleteButton = document.createElement("button");
+        deleteButton.className = "delete-button";
+        deleteButton.type = "button";
+        deleteButton.textContent = "Delete";
+        deleteButton.setAttribute("aria-label", `Delete task ${index + 1}`);
+        deleteButton.addEventListener("click", () => {
+          const [removedNote] = notes.splice(index, 1);
+          if (saveNotes()) {
+            feedback.classList.remove("error");
+            feedback.textContent = "Task deleted.";
+          } else {
+            notes.splice(index, 0, removedNote);
+            renderNotes();
+          }
+        });
 
-        item.append(text, time);
+        item.append(text, deleteButton);
         taskList.append(item);
+      });
+    }
+
+    let notes = [];
+
+    function showLoadError(error) {
+      console.error("Could not load saved notes from this browser.", error);
+      saveButton.disabled = true;
+      feedback.textContent = "Could not load saved tasks from this browser.";
+      feedback.classList.add("error");
+      taskList.replaceChildren();
+      const errorItem = document.createElement("li");
+      errorItem.className = "empty-state";
+      errorItem.textContent = "Browser storage is unavailable or contains invalid notes.";
+      taskList.append(errorItem);
+      taskCount.textContent = "—";
+    }
+
+    function saveNotes() {
+      try {
+        localStorage.setItem("notes", JSON.stringify(notes));
+        renderNotes();
+        return true;
+      } catch (error) {
+        console.error("Could not save notes to browser storage.", error);
+        feedback.textContent = "Could not save the task in this browser.";
+        feedback.classList.add("error");
+        return false;
       }
     }
 
-    let tasks;
-    try {
-      tasks = loadTasks();
-      renderTasks(tasks);
-    } catch (error) {
-      showStorageError(error);
-    }
-
-    form.addEventListener("submit", (event) => {
-      event.preventDefault();
-      const text = input.value.trim();
-      if (!text) {
+    function addNote() {
+      const note = input.value.trim();
+      if (!note) {
         feedback.textContent = "Enter some task text before saving.";
         feedback.classList.add("error");
         input.focus();
         return;
       }
 
-      const updatedTasks = [
-        { text, createdAt: new Date().toISOString() },
-        ...tasks,
-      ];
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedTasks));
-      } catch (error) {
-        console.error("Could not save task.", error);
-        feedback.textContent = "Could not save the task. Check this browser's storage settings.";
-        feedback.classList.add("error");
+      notes.push(note);
+      if (!saveNotes()) {
+        notes.pop();
         return;
       }
-
-      tasks = updatedTasks;
-      renderTasks(tasks);
       input.value = "";
       feedback.classList.remove("error");
       feedback.textContent = "Task saved.";
       input.focus();
+    }
+
+    try {
+      const savedNotes = localStorage.getItem("notes");
+      notes = savedNotes === null ? [] : JSON.parse(savedNotes);
+      if (!Array.isArray(notes) || notes.some((note) => typeof note !== "string")) {
+        throw new Error("Saved notes must be a list of text values.");
+      }
+      saveButton.disabled = false;
+      renderNotes();
+    } catch (error) {
+      showLoadError(error);
+    }
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      addNote();
     });
 
     input.addEventListener("input", () => {
