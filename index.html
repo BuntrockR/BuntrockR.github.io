@@ -84,6 +84,25 @@
       font-size: 12px;
     }
 
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .timer-link {
+      color: var(--accent-dark);
+      font-size: 12px;
+      font-weight: 650;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .timer-link:hover {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
     .site-footer {
       padding: 0 16px 14px;
       color: var(--muted);
@@ -394,7 +413,10 @@
         <p class="header-caption">Capture a thought and keep it close.</p>
       </div>
     </div>
-    <p class="storage-note">Saved in this browser</p>
+    <div class="header-meta">
+      <a class="timer-link" href="timer.html">Time Timer</a>
+      <p class="storage-note">Saved in this browser</p>
+    </div>
   </header>
 
   <main class="workspace">
