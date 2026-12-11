@@ -84,6 +84,19 @@
       font-size: 12px;
     }
 
+    .site-footer {
+      padding: 0 16px 14px;
+      color: var(--muted);
+      font-size: 11px;
+      text-align: center;
+    }
+
+    .site-footer a {
+      color: inherit;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
     .workspace {
       display: grid;
       grid-template-rows: minmax(280px, 1fr) minmax(280px, 1fr);
@@ -371,6 +384,10 @@
       <ul class="task-list" id="task-list" aria-live="polite"></ul>
     </section>
   </main>
+
+  <footer class="site-footer">
+    <a href="disclaimer.html">Disclaimer</a>
+  </footer>
 
   <script>
     const form = document.querySelector("#task-form");
