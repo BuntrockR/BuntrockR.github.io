@@ -126,6 +126,43 @@
       padding: 22px 24px 16px;
     }
 
+    .list-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 0 0 auto;
+    }
+
+    .utility-button {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 7px 10px;
+      color: #454a60;
+      background: #fff;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .utility-button:hover:not(:disabled) {
+      background: #f7f7fb;
+    }
+
+    .utility-button:focus-visible {
+      outline: 3px solid rgb(103 88 216 / 20%);
+      outline-offset: 2px;
+    }
+
+    .utility-button:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+
+    .utility-button.danger {
+      border-color: #f2d5d9;
+      color: #a33c4b;
+    }
+
     h2 {
       font-size: 16px;
       letter-spacing: -0.01em;
@@ -329,6 +366,11 @@
         padding: 18px 18px 13px;
       }
 
+      .list-actions {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+      }
+
       .editor-area {
         padding: 0 18px 18px;
       }
@@ -379,7 +421,11 @@
           <h2 id="saved-heading">Saved tasks</h2>
           <p class="panel-description">Your saved items stay here when you reload this page.</p>
         </div>
-        <span class="task-count" id="task-count" aria-label="Number of saved tasks">0</span>
+        <div class="list-actions">
+          <button class="utility-button" id="download-button" type="button" disabled>Download .md</button>
+          <button class="utility-button danger" id="clear-button" type="button" disabled>Delete all</button>
+          <span class="task-count" id="task-count" aria-label="Number of saved tasks">0</span>
+        </div>
       </div>
       <ul class="task-list" id="task-list" aria-live="polite"></ul>
     </section>
@@ -396,11 +442,15 @@
     const feedback = document.querySelector("#feedback");
     const taskList = document.querySelector("#task-list");
     const taskCount = document.querySelector("#task-count");
+    const downloadButton = document.querySelector("#download-button");
+    const clearButton = document.querySelector("#clear-button");
 
     function renderNotes() {
       taskList.replaceChildren();
       taskCount.textContent = String(notes.length);
       taskCount.setAttribute("aria-label", `${notes.length} saved task${notes.length === 1 ? "" : "s"}`);
+      downloadButton.disabled = notes.length === 0;
+      clearButton.disabled = notes.length === 0;
 
       if (notes.length === 0) {
         const empty = document.createElement("li");
@@ -491,6 +541,44 @@
       input.focus();
     }
 
+    function downloadNotes() {
+      const markdown = [
+        "# Task Notes",
+        "",
+        ...notes.map((note) => `- ${note.replace(/\r?\n/g, "\n  ")}`),
+        ""
+      ].join("\n");
+      const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+      link.href = url;
+      link.download = `task-notes-${timestamp}.md`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+      feedback.classList.remove("error");
+      feedback.textContent = "Tasks downloaded as a Markdown file.";
+    }
+
+    function clearNotes() {
+      if (notes.length === 0 || !window.confirm("Delete all saved tasks? This cannot be undone.")) {
+        return;
+      }
+
+      const previousNotes = notes;
+      notes = [];
+      if (!saveNotes()) {
+        notes = previousNotes;
+        renderNotes();
+        return;
+      }
+      feedback.classList.remove("error");
+      feedback.textContent = "All tasks deleted.";
+    }
+
     try {
       const savedNotes = localStorage.getItem("notes");
       notes = savedNotes === null ? [] : JSON.parse(savedNotes);
@@ -507,6 +595,9 @@
       event.preventDefault();
       addNote();
     });
+
+    downloadButton.addEventListener("click", downloadNotes);
+    clearButton.addEventListener("click", clearNotes);
 
     input.addEventListener("input", () => {
       if (feedback.classList.contains("error")) {
